@@ -1,0 +1,38 @@
+# ============================================================
+# IB Gateway Data Client - Python Dependencies
+# ============================================================
+# Install: pip install -r requirements.txt
+# Recommended: use a virtual environment
+#   python -m venv .venv
+#   source .venv/bin/activate   # Linux/Mac
+#   .venv\Scripts\activate       # Windows
+#   pip install -r requirements.txt
+# ============================================================
+
+# IB Async - Modern asyncio-based IBKR Python client
+# NOTE: ib-async is the maintained fork of ib_insync (not ib_insync!)
+# https://github.com/ib-api-reloaded/ib_async
+ib-async>=1.0.1
+
+# Async utilities
+asyncio-throttle>=1.0.2
+
+# Data handling
+pandas>=2.0.0
+numpy>=1.24.0
+
+# Environment config
+python-dotenv>=1.0.0
+
+# Logging
+structlog>=23.1.0
+
+# Type hints (Python 3.11+ has built-in, but this helps older versions)
+typing-extensions>=4.5.0
+
+# Optional: dataclasses-json for easy serialization
+# dataclasses-json>=0.6.0
+
+# Development / testing
+pytest>=7.4.0
+pytest-asyncio>=0.21.0
