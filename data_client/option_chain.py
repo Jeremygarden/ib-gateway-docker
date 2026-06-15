@@ -288,9 +288,27 @@ class OptionChainFetcher:
             for right in rights
         ]
 
-        # Step 7: Qualify contracts (get conId)
-        qualified = await self._ib.qualifyContractsAsync(*options)
-        valid_options = [o for o in qualified if o.conId]
+        # Step 7: Qualify contracts (get conId) - MANDATORY before subscribing
+        # ⚠️  AUDIT FIX #15: qualifyContractsAsync is required!
+        #   reqSecDefOptParams returns "definition" objects (no conId).
+        #   Subscribing an unqualified contract causes a SILENT FAILURE -
+        #   IB accepts the request but never sends data back.
+        logger.info(f"Qualifying {len(options)} option contracts (reqSecDefOptParams -> qualifyContractsAsync)...")
+        try:
+            qualified = await self._ib.qualifyContractsAsync(*options)
+        except Exception as e:
+            logger.error(f"qualifyContractsAsync failed for {symbol}: {e}")
+            raise
+
+        # Only keep contracts that got a conId assigned (fully resolved)
+        valid_options = [o for o in qualified if getattr(o, 'conId', 0)]
+        rejected = len(options) - len(valid_options)
+        if rejected:
+            logger.warning(
+                f"{rejected} contract(s) failed qualification for {symbol} "
+                f"exp={target_expiry} and will be skipped. "
+                f"Common causes: expired contract, invalid strike, exchange mismatch."
+            )
         logger.info(f"Qualified {len(valid_options)}/{len(options)} option contracts")
 
         # Step 8: Enforce ticker limit
