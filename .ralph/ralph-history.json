@@ -1,0 +1,25 @@
+{
+  "iterations": [
+    {
+      "iteration": 1,
+      "startedAt": "2026-06-15T15:05:51.401Z",
+      "endedAt": "2026-06-15T15:05:53.456Z",
+      "durationMs": 1941,
+      "agent": "claude-code",
+      "model": "github-copilot/claude-sonnet-4.6",
+      "toolsUsed": {},
+      "filesModified": [
+        ".ralph/"
+      ],
+      "exitCode": 1,
+      "completionDetected": false,
+      "errors": []
+    }
+  ],
+  "totalDurationMs": 1941,
+  "struggleIndicators": {
+    "repeatedErrors": {},
+    "noProgressIterations": 0,
+    "shortIterations": 1
+  }
+}

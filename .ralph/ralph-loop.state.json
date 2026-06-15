@@ -1,0 +1,13 @@
+{
+  "active": true,
+  "iteration": 1,
+  "minIterations": 1,
+  "maxIterations": 15,
+  "completionPromise": "COMPLETE",
+  "tasksMode": false,
+  "taskPromise": "READY_FOR_NEXT_TASK",
+  "prompt": "生产级 IB Gateway Docker 落地方案构建任务：在 /home/azureuser/ib-gateway-docker 目录下，按照以下规格逐步完成所有文件的创建和完善。每轮完成后进行 git add + git commit（有意义的 commit message），完成所有文件并通过 smoke test 后输出 COMPLETE。规格：docker-compose.yml (extrange/ibkr镜像，4001/4002/6080端口), .env.example, .gitignore, README.md（中文，Windows部署指南）, scripts/healthcheck.sh, scripts/smoke_test.py（测试端口可达性）, data_client/ibkr_client.py（连接+重连）, data_client/option_chain.py（期权链+Greeks）, data_client/reconnect.py, data_client/requirements.txt。调研坑点：1)ticker限额100个需动态筛选ATM附近合约 2)必须订阅Underlying才能让Greeks计算 3)断线后re-subscribe所有symbol 4)Paper market data依赖live session。最终做smoke test验证smoke_test.py可执行（不需真实IBKR账号）。完成后 git push origin main。",
+  "startedAt": "2026-06-15T15:05:51.200Z",
+  "model": "github-copilot/claude-sonnet-4.6",
+  "agent": "claude-code"
+}
