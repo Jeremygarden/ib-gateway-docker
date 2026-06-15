@@ -13,12 +13,19 @@ Key behaviors:
 """
 
 import asyncio
+import datetime
 import logging
 import random
 import time
 from dataclasses import dataclass, field
 from enum import Enum, auto
 from typing import Any, Awaitable, Callable, Dict, List, Optional, Set
+
+try:
+    import pytz
+    _HAS_PYTZ = True
+except ImportError:
+    _HAS_PYTZ = False
 
 logger = logging.getLogger(__name__)
 
@@ -220,6 +227,8 @@ class ReconnectManager:
         """
         Reconnect loop with exponential backoff.
         After reconnect, replays all tracked subscriptions.
+        During IBKR nightly maintenance window (ET 23:45-00:45), waits
+        5 minutes between attempts instead of hammering the server.
         """
         attempt = 0
         delay = self._config.base_delay
@@ -233,6 +242,16 @@ class ReconnectManager:
                 logger.error(f"Max reconnect attempts ({self._config.max_attempts}) reached. Giving up.")
                 self._state = ConnectionState.DISCONNECTED
                 return
+
+            # Check if we're in IBKR nightly maintenance window
+            if _is_ibkr_maintenance_window():
+                maint_wait = 300  # 5 minutes
+                logger.info(
+                    f"In IBKR nightly maintenance window (ET 23:45-00:45). "
+                    f"Waiting {maint_wait}s before reconnect attempt {attempt}..."
+                )
+                await asyncio.sleep(maint_wait)
+                continue
 
             logger.info(f"Reconnect attempt {attempt} in {delay:.1f}s...")
             await asyncio.sleep(delay)
@@ -335,3 +354,24 @@ def compute_backoff_delay(
         jitter = delay * jitter_factor * random.random()
         delay += jitter
     return delay
+
+
+def _is_ibkr_maintenance_window() -> bool:
+    """
+    Returns True if current wall-clock time falls in IBKR's nightly
+    maintenance window (approximately ET 23:45 - 00:45).
+
+    During this window the reconnect loop should back off aggressively
+    rather than hammering the server with rapid retries.
+    """
+    if _HAS_PYTZ:
+        et = pytz.timezone("America/New_York")
+        now_et = datetime.datetime.now(et).time()
+    else:
+        # Fallback: use UTC-5 as a rough Eastern approximation
+        utc_now = datetime.datetime.utcnow()
+        et_offset = datetime.timedelta(hours=5)
+        now_et = (utc_now - et_offset).time()
+
+    # Window: 23:45 -> midnight -> 00:45
+    return now_et >= datetime.time(23, 45) or now_et < datetime.time(0, 45)
