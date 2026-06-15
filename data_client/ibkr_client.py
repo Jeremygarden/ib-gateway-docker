@@ -24,7 +24,7 @@ from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Optional
 
 try:
-    from ib_async import IB, Contract, Ticker, util
+    from ib_async import IB, Contract, Option, Ticker, util
 except ImportError:
     raise ImportError(
         "ib-async is required. Install with: pip install ib-async\n"
@@ -34,6 +34,31 @@ except ImportError:
 from reconnect import ReconnectConfig, ReconnectManager, SubscriptionRecord
 
 logger = logging.getLogger(__name__)
+
+# ---------------------------------------------------------------------------
+# Error code registry
+# ---------------------------------------------------------------------------
+
+_CRITICAL_ERRORS: Dict[int, str] = {
+    1100: "Connectivity between IB and TWS has been lost",
+    1300: "Socket port has been reset and destination port",
+    10197: "No market data permissions for a competing session",
+    354: "Requested market data is not subscribed – check account data subscriptions",
+    320: "Server error when reading an API client request",
+    10090: "Part of requested market data is not subscribed",
+    200:  "No security definition found",
+    162:  "Historical data Service error message",
+    504:  "Not connected",
+}
+
+# Errors that indicate the session is broken and a reconnect is needed
+_SESSION_ERRORS: frozenset = frozenset({1100, 1300, 504})
+
+# Errors that indicate data-subscription problems (user action required)
+_DATA_ERRORS: frozenset = frozenset({354, 10090, 10197})
+
+# Info-level codes that are expected and should not be treated as warnings
+_INFO_CODES: frozenset = frozenset({2104, 2106, 2108, 2119, 2158})
 
 
 @dataclass
@@ -138,6 +163,9 @@ class IBKRClient:
 
         # Wire up reconnect events
         self._reconnect_mgr.on_reconnect(self._on_reconnect)
+
+        # Wire up structured error handler
+        self._setup_error_handler()
 
     # ---- Context manager support ----
 
@@ -286,6 +314,52 @@ class IBKRClient:
         accounts = self._ib.managedAccounts()
         if accounts:
             self._account = self._config.account or accounts[0]
+
+    def _setup_error_handler(self) -> None:
+        """Register structured error handler on ib.errorEvent."""
+
+        def on_error(req_id: int, error_code: int, error_string: str, contract=None):
+            # Suppress known informational codes
+            if error_code in _INFO_CODES:
+                logger.debug(f"IB info [{error_code}] {error_string} (reqId={req_id})")
+                return
+
+            if error_code in _SESSION_ERRORS:
+                logger.error(
+                    f"IB SESSION error [{error_code}] {error_string} "
+                    f"(reqId={req_id}) – reconnect will be triggered"
+                )
+            elif error_code in _DATA_ERRORS:
+                logger.warning(
+                    f"IB DATA error [{error_code}] {error_string} (reqId={req_id})"
+                )
+                if error_code == 10197:
+                    logger.critical(
+                        "⚠️  COMPETING SESSION detected! Another IBKR client "
+                        "(phone app / TWS) is logged in on this account. "
+                        "Market data will be unavailable until the other "
+                        "session disconnects. Close all other IBKR clients."
+                    )
+                elif error_code in (354, 10090):
+                    logger.error(
+                        f"⚠️  Insufficient market data subscription for reqId={req_id}. "
+                        f"Contract: {contract}. "
+                        f"Check IBKR account subscriptions "
+                        f"(OPRA for options, NASDAQ/NYSE for US stocks)."
+                    )
+            elif error_code in _CRITICAL_ERRORS:
+                logger.error(
+                    f"IB error [{error_code}] "
+                    f"{_CRITICAL_ERRORS.get(error_code, error_string)} "
+                    f"(reqId={req_id}, raw='{error_string}')"
+                )
+            else:
+                # Unknown / unexpected error codes
+                logger.warning(
+                    f"IB unknown error [{error_code}] {error_string} (reqId={req_id})"
+                )
+
+        self._ib.errorEvent += on_error
 
     # ---- Internal helpers ----
 
