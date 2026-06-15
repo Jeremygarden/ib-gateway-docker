@@ -1,0 +1,21 @@
+version: '3.8'
+
+# ============================================================
+# Paper Trading Override
+# ============================================================
+# Usage: docker compose -f docker-compose.yml -f docker-compose.paper.yml up -d
+#
+# ⚠️  IMPORTANT: Paper trading market data depends on having an
+#     active live session. If you don't have live market data
+#     subscriptions, paper trading data may be delayed/unavailable.
+#     See README.md for details.
+# ============================================================
+
+services:
+  ibgateway:
+    environment:
+      TRADING_MODE: PAPER
+    ports:
+      # Only expose paper port in paper mode
+      - "${PAPER_PORT:-4002}:4002"
+      - "${VNC_PORT:-6080}:6080"

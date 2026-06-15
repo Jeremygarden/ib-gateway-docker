@@ -1,0 +1,25 @@
+version: '3.8'
+
+# ============================================================
+# Live Trading Override
+# ============================================================
+# Usage: docker compose -f docker-compose.yml -f docker-compose.live.yml up -d
+#
+# ⚠️  WARNING: This connects to your LIVE trading account.
+#     Real money is at risk. Use with extreme caution.
+#     Always test with paper trading first!
+# ============================================================
+
+services:
+  ibgateway:
+    environment:
+      TRADING_MODE: LIVE
+    ports:
+      # Only expose live port in live mode
+      - "${LIVE_PORT:-4001}:4001"
+      - "${VNC_PORT:-6080}:6080"
+    # Extra safety: add resource limits for live trading
+    deploy:
+      resources:
+        limits:
+          memory: 2G
