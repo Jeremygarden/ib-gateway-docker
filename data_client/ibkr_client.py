@@ -241,6 +241,32 @@ class IBKRClient:
         """
         self._require_connected()
 
+        # Guard 1: enforce subscription limit
+        max_tickers = int(os.getenv("MAX_TICKERS", "100"))
+        current_count = self._reconnect_mgr.tracked_subscription_count
+        if current_count >= max_tickers:
+            raise RuntimeError(
+                f"Ticker subscription limit reached ({current_count}/{max_tickers}). "
+                f"Cancel unused tickers with unsubscribe_ticker() before adding new ones. "
+                f"Adjust ATM_STRIKE_RADIUS in .env to reduce the option window size."
+            )
+
+        # Guard 2: for options, warn if underlying is not already subscribed
+        if isinstance(contract, Option):
+            underlying_symbol = contract.symbol
+            underlying_subscribed = any(
+                rec.contract.symbol == underlying_symbol
+                and not isinstance(rec.contract, Option)
+                for rec in self._reconnect_mgr._subscriptions.values()
+            )
+            if not underlying_subscribed:
+                logger.warning(
+                    f"⚠️  Subscribing to option {underlying_symbol} "
+                    f"{contract.strike}{contract.right} without an underlying subscription! "
+                    f"modelGreeks will be None until Stock('{underlying_symbol}', 'SMART', 'USD') "
+                    f"is also subscribed. Call subscribe_ticker(underlying) first."
+                )
+
         ticker = self._ib.reqMktData(contract, generic_tick_list, snapshot, False)
 
         # Register for reconnect replay
